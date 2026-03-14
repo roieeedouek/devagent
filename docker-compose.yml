@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  openclaw:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    volumes:
+      - ./openclaw-config:/home/agent/.openclaw/workspace
+      - ./skills:/home/agent/.openclaw/workspace/skills
+      - agent-memory:/home/agent/.openclaw/workspace/memory
+    env_file: .env
+    ports:
+      - "18789:18789"
+    depends_on:
+      - qdrant
+      - neo4j
+    restart: unless-stopped
+    networks:
+      - devagent
+
+  sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    volumes:
+      - sandbox-workspace:/workspace
+    networks:
+      - devagent
+    # Network restricted: only internal + github.com + package registries
+    # Configured in Dockerfile.sandbox
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrant-data:/qdrant/storage
+    ports:
+      - "6333:6333"
+    networks:
+      - devagent
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
+      NEO4J_PLUGINS: '["apoc"]'
+    volumes:
+      - neo4j-data:/data
+    ports:
+      - "7687:7687"
+      - "7474:7474"
+    networks:
+      - devagent
+    restart: unless-stopped
+
+volumes:
+  agent-memory:
+  sandbox-workspace:
+  qdrant-data:
+  neo4j-data:
+
+networks:
+  devagent:
+    driver: bridge

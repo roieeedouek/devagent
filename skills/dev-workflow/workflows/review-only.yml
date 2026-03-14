@@ -1,0 +1,36 @@
+name: review-only
+description: PR review workflow — triggered when review is requested on a human-authored PR
+
+triggers:
+  - github_pr_review_requested
+
+steps:
+  - name: understand
+    description: Load PR context
+    actions:
+      - Read the PR description and linked issue
+      - Fetch the full diff: gh pr diff {pr_number}
+      - Identify the files changed and their purpose
+      - Search codebase for context on changed modules (code-rag)
+
+  - name: review
+    description: Perform thorough code review
+    model: gpt-4o  # cross-model for independent perspective
+    actions:
+      - Review each changed file for:
+        - Correctness — does the code do what the PR claims?
+        - Test coverage — are changed paths covered by tests?
+        - Error handling — are edge cases and failures handled?
+        - Security — hardcoded secrets, injection risks, auth bypasses
+        - Style — consistency with surrounding code patterns
+        - Performance — obvious inefficiencies for the scale of the data
+      - Check that PR description accurately describes the changes
+    output: review_comments
+
+  - name: comment
+    description: Post review to GitHub
+    actions:
+      - Post review comments via: gh pr review {pr_number} --comment --body "{review_comments}"
+      - If changes are needed: gh pr review {pr_number} --request-changes --body "{summary}"
+      - If approved: gh pr review {pr_number} --approve --body "{approval_summary}"
+      - Post brief summary to Slack thread (if PR was assigned via Slack)

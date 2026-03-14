@@ -1,0 +1,46 @@
+name: hotfix
+description: Simplified workflow for urgent fixes — skip plan approval
+
+triggers:
+  - github_issue_assigned_urgent
+  - slack_mention_with_urgent_flag
+
+steps:
+  - name: understand
+    description: Load context and locate the bug
+    actions:
+      - Search codebase for the bug location (code-rag)
+      - Read error logs/stack trace if provided
+      - Identify the minimal set of files involved
+
+  - name: implement
+    description: Make a minimal, targeted fix
+    model: claude-sonnet-4
+    actions:
+      - Create branch: hotfix/{issue_number}-{slug}
+      - Make minimal, focused fix — do NOT refactor surrounding code
+      - Write regression test that would have caught this bug
+      - Run full test suite in sandbox
+
+  - name: self-review
+    description: Verify fix correctness
+    model: gpt-4o
+    actions:
+      - Verify fix is minimal and correct
+      - Ensure no regressions introduced
+      - Confirm regression test covers the exact bug
+
+  - name: ship
+    description: Push and notify
+    actions:
+      - Push branch to remote
+      - Open PR (mark as urgent in title with [HOTFIX] prefix)
+      - Notify Slack immediately with issue link and one-line summary of the fix
+      - Update issue with "in review" label
+
+  - name: retrospective
+    description: Brief retrospective for hotfixes
+    model: claude-haiku
+    actions:
+      - Write brief retrospective to memory/YYYY-MM-DD.md
+      - If this bug represents a class of issues, note it in MEMORY.md

@@ -1,0 +1,95 @@
+name: dev-task
+description: Full development lifecycle — plan, implement, review, ship
+
+triggers:
+  - github_issue_assigned
+  - slack_mention_with_task
+  - symphony_dispatch
+
+steps:
+  - name: understand
+    description: Load context and understand the task
+    actions:
+      - Search codebase for relevant code (code-rag semantic search)
+      - Read the assigned issue/task description fully
+      - Identify affected files and modules
+      - Check MEMORY.md for relevant past decisions or conventions
+      - Check memory/retrospectives/ for past mistakes on similar tasks
+    output: task_context  # stored in workflow state
+
+  - name: plan
+    description: Create a step-by-step implementation plan
+    model: claude-sonnet-4  # use strong model for planning
+    actions:
+      - Write a structured plan with:
+        - Files to modify/create
+        - Specific changes per file
+        - New tests to write
+        - Potential risks or edge cases
+      - Post plan to Slack thread for approval
+    gate: human_approval
+    gate_channel: slack
+    gate_actions:
+      - approve: continue to implement
+      - reject: end workflow, notify agent
+      - modify: agent revises plan, re-posts for approval
+
+  - name: implement
+    description: Execute the approved plan
+    model: claude-sonnet-4
+    actions:
+      - Create feature branch: agent/{issue_number}-{slug}
+      - Implement changes file by file per the plan
+      - Write/update tests for all changed code
+      - Run tests locally in sandbox
+      - Commit with conventional commit messages referencing issue number
+    output: implementation_result
+
+  - name: review-fix-loop
+    type: sub-workflow
+    max_iterations: 3
+    exit_condition: all_checks_pass
+    steps:
+      - name: self-review
+        model: gpt-4o  # cross-model review catches blind spots
+        actions:
+          - Review the full diff
+          - Run linter and type checker
+          - Run full test suite
+          - Check for:
+            - Unused imports
+            - Missing error handling
+            - Security issues (hardcoded secrets, SQL injection, etc.)
+            - Style guide violations
+            - Missing or inadequate tests
+        output: review_result
+
+      - name: fix
+        condition: review_result.has_issues == true
+        model: claude-sonnet-4
+        actions:
+          - Fix each identified issue
+          - Re-run affected tests
+          - Commit fixes with message "fix: address review feedback"
+
+  - name: ship
+    description: Push code and open PR
+    actions:
+      - Push branch to remote
+      - Open draft PR with structured description:
+        - Summary of changes
+        - Link to issue
+        - Test results
+        - Files changed with brief description of each change
+      - Mark PR as ready for review
+      - Post summary to Slack thread with PR link
+      - Update issue status (In Review)
+    output: pr_url
+
+  - name: retrospective
+    description: Record what happened for future learning
+    model: claude-haiku  # lightweight model sufficient
+    actions:
+      - Write retrospective to memory/YYYY-MM-DD.md using template
+      - If any errors occurred, extract lessons to MEMORY.md
+      - Run incremental re-index on changed files
