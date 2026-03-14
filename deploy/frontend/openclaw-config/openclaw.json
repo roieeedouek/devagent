@@ -1,0 +1,57 @@
+{
+  "gateway": {
+    "port": 18790,
+    "host": "127.0.0.1"
+  },
+  "models": {
+    "default": "claude-sonnet-4-20250514",
+    "fallback": "gpt-4o",
+    "routing": {
+      "commit-messages": "claude-haiku-4-5-20251001",
+      "log-parsing": "gpt-4o-mini",
+      "memory-consolidation": "claude-haiku-4-5-20251001",
+      "code-review": "gpt-4o"
+    }
+  },
+  "tools": {
+    "allow": [
+      "exec",
+      "message",
+      "memory_search",
+      "memory_get",
+      "sessions_send"
+    ],
+    "exec": {
+      "approval": false,
+      "approvalPatterns": [
+        "rm -rf",
+        "git push --force",
+        "git push -f",
+        "git checkout main",
+        "git checkout master",
+        "curl.*POST",
+        "wget"
+      ]
+    }
+  },
+  "skills": {
+    "allowBundled": ["github", "exec"]
+  },
+  "plugins": ["@mem0/openclaw-mem0"],
+  "mem0": {
+    "apiKey": "${MEM0_API_KEY}"
+  },
+  "heartbeat": {
+    "every": "5m",
+    "target": "slack",
+    "instructions": "Check for CI failures on agent/* branches in coiotifyfrontend. Check for new issue assignments. Run incremental re-index if remote has new commits."
+  },
+  "channels": {
+    "slack": {
+      "enabled": true,
+      "token": "${SLACK_BOT_TOKEN_FRONTEND}",
+      "appToken": "${SLACK_APP_TOKEN_FRONTEND}",
+      "mode": "socket"
+    }
+  }
+}
